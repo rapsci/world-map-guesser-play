@@ -1,0 +1,18 @@
+{
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "name": "World Map Guesser",
+  "short_name": "Map Guesser",
+  "description": "Geografie-Quiz auf einer zoombaren Weltkarte: Länder, Hauptstädte, Flaggen und Umrisse erkennen.",
+  "lang": "de",
+  "display": "standalone",
+  "background_color": "#2340f0",
+  "theme_color": "#2340f0",
+  "categories": ["games", "education"],
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

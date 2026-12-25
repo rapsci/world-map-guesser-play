@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="de" data-build="7c138c1b65">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<title>World Map Guesser</title>
+<meta name="description" content="Geografie-Quiz auf einer zoombaren Weltkarte: Länder, Hauptstädte, Flaggen und Umrisse erkennen, allein auf Zeit oder live gegeneinander. Kostenlos und ohne Anmeldung.">
+<meta name="theme-color" content="#2340f0">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-180.png">
+<!-- link preview (messengers run no scripts: fixed texts, full addresses) -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="World Map Guesser">
+<meta property="og:title" content="World Map Guesser">
+<meta property="og:description" content="Finde Länder, Hauptstädte und Flaggen auf der Weltkarte. Allein auf Zeit oder live gegeneinander.">
+<meta property="og:url" content="https://rapsci.github.io/world-map-guesser-play/">
+<meta property="og:image" content="https://rapsci.github.io/world-map-guesser-play/icons/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Weltkarte mit einem Pin und dem Titel World Map Guesser">
+<meta property="og:locale" content="de_DE">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="claude:search" content="A geography game in the style of a world map quiz: a country name, a capital or a flag is shown and you click the country on a zoomable, draggable world map. Also a blind map without borders where you drop a pin and lose seconds by distance, a reverse mode with four answers, a neighbor chain, a silhouette mode where you name a country by its outline with clues for every wrong guess, and a learn mode with info cards for every country. The clock keeps running, wrong clicks add penalty seconds, and best times are saved per mode and region. Available in English and German (Deutsch).">
+<link rel="stylesheet" href="css/game.css?v=4e9b5b2c9b">
+</head>
+<body>
+
+<div id="lg" class="panel"><div id="srch" role="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="sIn" type="search" data-i18n-ph="search.ph" autocomplete="off" spellcheck="false" data-i18n-aria="search.aria" aria-controls="sres" aria-autocomplete="list"><ul id="sres" class="panel" role="listbox" hidden></ul></div><div id="lgR" data-i18n-aria="lg.aria"></div></div>
+<div id="cd" hidden aria-live="assertive"></div>
+<canvas id="map" data-i18n-aria="map.aria"></canvas>
+<!-- behind the main menu: dimmed map, drifting pattern (js/dots.js); the title stands in front of both -->
+<canvas id="mbg" aria-hidden="true"></canvas><canvas id="dots" aria-hidden="true" hidden></canvas>
+<div id="brand" class="panel"><b></b>World Map Guesser</div>
+<div class="hud">
+  <div id="dblHint" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4M11 8v6M8 11h6"/></svg><span></span></div>
+  <div id="prompt" class="panel" aria-live="polite"><small id="plabel">…</small><span id="target">&nbsp;</span><input id="tIn" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" data-i18n-ph="type.ph" data-i18n-aria="type.aria"><div class="bar"><i id="prog"></i></div></div>
+  <div id="opp" class="panel" hidden aria-live="off" data-i18n-aria="mp.opp.aria"><div id="oppRows"></div><div id="oppWin" hidden><b data-i18n="mp.end.win"></b><button id="bWin" data-i18n="mp.win.go"></button></div></div>
+  <div id="clock" class="panel" style="position:relative"><div id="time" class="num">0:00.0</div><div id="sub" class="num">&nbsp;</div><div id="delta" class="num" data-i18n-title="delta.t" hidden>–</div><span id="pen" class="num">+5 s</span></div>
+</div>
+<div id="act" class="dock"><button id="bMenu" data-i18n="btn.menu" data-i18n-title="btn.menu.t"></button><button id="bUndo" data-i18n="btn.undo" data-i18n-title="btn.undo.t"></button><button id="bSkip" data-i18n-title="btn.skip.t"><span data-i18n="btn.skip"></span> <small class="num"></small></button><button id="bGive" data-i18n-title="btn.giveup.t"><span data-i18n="btn.giveup"></span> <small class="num"><b></b> <span data-i18n="btn.giveup.per"></span></small></button><button id="bHint" data-i18n-title="btn.hint.t"><span data-i18n="btn.hint"></span> <small class="num"></small></button><div id="langD" class="lsw" role="group" data-i18n-aria="lang.aria" data-langs="short"></div></div>
+<div id="zoom" class="dock"><button id="zIn" data-i18n-aria="zoom.in">+</button><button id="zOut" data-i18n-aria="zoom.out">−</button><button id="zFit" data-i18n-aria="zoom.fit" style="font-size:17px">⤢</button></div>
+<div id="coord" class="panel" role="group" data-i18n-aria="co.h"><b data-i18n="co.h"></b>
+  <button id="cGrid" aria-pressed="false" data-i18n-title="co.grid.t" data-i18n-aria="co.grid"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c-3 3-3 15 0 18M12 3c3 3 3 15 0 18"/></svg><span data-i18n="co.grid"></span></button>
+  <button id="cCur" aria-pressed="false" data-i18n-title="co.cursor.t" data-i18n-aria="co.cursor"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg><span data-i18n="co.cursor"></span></button>
+  <div id="cRead" class="num" aria-live="off" hidden>–</div></div>
+
+<div id="sil"><div class="panel"><canvas id="silCv" role="img" data-i18n-aria="sil.aria"></canvas>
+  <div id="silScale" class="num" data-i18n-title="sil.scale"><i></i><span></span></div>
+  <ol id="silClues" aria-live="polite" data-i18n-aria="sil.h"></ol></div></div>
+<div id="ans" data-i18n-aria="ans.aria"></div>
+<div id="info" class="panel" hidden aria-live="polite">
+  <button id="iX" data-i18n-aria="info.close">✕</button>
+  <div class="ih"><img id="iFlag" alt=""><b id="iName"></b><small id="iSum"></small><button id="iMore" aria-expanded="false" aria-controls="iBody"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg></button></div>
+  <div id="iBody">
+  <dl id="iList"></dl>
+  <span id="iSt" class="tag" hidden></span> <span id="iTag" class="tag" hidden data-i18n="info.ll"></span>
+  <button id="iPar" class="ovb" hidden></button>
+  <p id="iOv" hidden></p>
+  <div id="iTer" hidden></div>
+  <p id="iDisp" hidden></p>
+  </div>
+</div>
+
+<div id="tip"></div><div id="toast"></div>
+
+<div id="menu" class="veil"><div class="sheet panel menu">
+  <header id="mHead">
+    <div class="mtop"><h1>World Map Guesser</h1>
+      <div class="mtools"><button class="tool" id="bFull" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fin" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="fout" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button><button class="tool" id="bScores" data-i18n-aria="menu.scores" data-i18n-title="menu.scores"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg></button><button class="tool" id="bSettings" data-i18n-aria="menu.settings" data-i18n-title="menu.settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button>
+      <div class="lsw" role="group" data-i18n-aria="lang.aria" data-langs="short"></div></div></div>
+    <div class="mtabs" role="group" data-i18n-aria="menu.tabs"><button id="bSolo" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg><span data-i18n="menu.tab.solo"></span></button><button id="bMp" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><circle cx="17" cy="9" r="2.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 14c3 0 5.5 2 5.5 5"/></svg><span data-i18n="menu.mp"></span></button></div>
+  </header>
+  <section class="view" data-v="home">
+    <div id="held" hidden><button id="bHeld"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg><b data-i18n="held.resume"></b><span class="num"></span></button>
+      <button id="bHeldX" data-i18n-aria="pause.end" data-i18n-title="pause.end"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button></div>
+    <div id="mcards" data-i18n-aria="menu.modes"></div>
+    <p class="keys" data-i18n="menu.keys"></p>
+    <button id="bAbout" data-i18n="about.h"></button>
+  </section>
+  <section class="view" data-v="region" hidden>
+    <div class="vh"><button class="back" data-back data-i18n-aria="menu.back">←</button><span class="ic" id="rIcon"></span><h2 id="rTitle"></h2></div>
+    <p id="mdesc"></p>
+    <h3 data-i18n="reg.h"></h3>
+    <div class="regions" id="regions"></div>
+    <div class="cust" id="cust" hidden></div>
+    <div id="proBox"><h3 data-i18n="reg.pro"></h3>
+    <div class="seg" id="proSeg" data-i18n-aria="reg.pro"></div>
+    <p class="note" id="proNote"></p></div>
+    <p class="note"><i></i><span data-i18n="reg.note"></span></p>
+    <button class="go" id="bStart"></button>
+    <p class="note" id="rHeld" data-i18n="held.replace" hidden></p>
+    <p class="keys" data-i18n="reg.keys"></p>
+  </section>
+  <section class="view" data-v="scores" hidden>
+    <div class="vh"><button class="back" data-back data-i18n-aria="menu.back">←</button><h2 data-i18n="scores.h"></h2></div>
+    <div class="seg" id="scPro" data-i18n-aria="reg.pro"></div>
+    <p class="note" data-i18n="scores.note"></p>
+    <div class="tbl"><table id="sTable" class="num"></table></div>
+  </section>
+  <section class="view" data-v="settings" hidden>
+    <div class="vh"><button class="back" data-back data-i18n-aria="menu.back">←</button><h2 data-i18n="set.h"></h2></div>
+    <h3 data-i18n="set.lang"></h3>
+    <div class="seg" role="group" data-i18n-aria="lang.aria" data-langs="name"></div>
+    <h3 data-i18n="set.design"></h3>
+    <div class="seg" id="theme" data-i18n-aria="set.design"></div>
+    <h3 data-i18n="set.proj"></h3>
+    <div class="seg" id="projSeg" data-i18n-aria="set.proj"></div>
+    <p class="note" data-i18n="set.proj.note" style="margin:8px 0 18px"></p>
+    <h3 data-i18n="set.maps"></h3>
+    <div class="pals" id="pals" data-i18n-aria="set.pals.aria"></div>
+    <div class="seg" id="pTab" data-i18n-aria="set.which.aria"></div>
+    <div id="picker"><div id="sv" data-i18n-aria="set.sv.aria"><b></b></div>
+    <input type="range" id="hue" min="0" max="360" step="1" autocomplete="off" data-i18n-aria="set.hue.aria">
+    <div class="hexrow"><i id="hexSw"></i><input id="hex" maxlength="7" spellcheck="false" autocomplete="off" data-i18n-aria="set.hex.aria"><button id="bCopy" data-i18n="set.copy"></button></div></div>
+    <h3 data-i18n="set.sound"></h3>
+    <div class="seg" id="snd" data-i18n-aria="set.sound"></div>
+    <label class="volrow"><b data-i18n="set.vol" style="font-weight:inherit"></b><input type="range" id="vol" min="0" max="100" step="5"><span id="volV" class="num"></span></label>
+    <h3 data-i18n="set.confirm"></h3>
+    <p class="note" data-i18n="set.confirm.note"></p>
+    <div class="seg" id="cfm" data-i18n-aria="set.confirm"></div>
+    <div id="appBox" hidden><h3 data-i18n="set.app"></h3>
+    <p class="note" data-i18n="set.app.note"></p>
+    <button class="ghost" id="bApp" data-i18n="set.app.btn"></button></div>
+    <h3 data-i18n="set.times"></h3>
+    <p class="note" data-i18n="set.reset.note"></p>
+    <button class="ghost danger" id="bReset"></button>
+  </section>
+  <section class="view" data-v="about" hidden>
+    <div class="vh"><button class="back" data-back data-i18n-aria="menu.back">←</button><h2 data-i18n="about.h"></h2></div>
+    <h3 data-i18n="about.src.h"></h3>
+    <dl class="src">
+      <dt data-i18n="about.src.map"></dt><dd><a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a> (<span data-i18n="about.pd"></span>)</dd>
+      <dt data-i18n="about.src.tiny"></dt><dd><a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoBoundaries</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>)<br><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener"><span data-i18n="about.osm"></span></a> (<a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL 1.0</a>)<br><span data-i18n="about.s2"></span> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>)</dd>
+      <dt data-i18n="about.src.info"></dt><dd><a href="https://www.wikidata.org/" target="_blank" rel="noopener">Wikidata</a> (<a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a>)<br><a href="https://data.worldbank.org/indicator/SP.POP.TOTL" target="_blank" rel="noopener" data-i18n="about.wb"></a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>)<br><a href="https://github.com/mledoze/countries" target="_blank" rel="noopener">mledoze/countries</a> (<a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL 1.0</a>)</dd>
+      <dt data-i18n="about.src.flags"></dt><dd><a href="https://flagcdn.com/" target="_blank" rel="noopener">flagcdn.com</a> (<span data-i18n="about.pd"></span>)</dd>
+      <dt data-i18n="about.src.soft"></dt><dd><a href="https://github.com/vercel/geist-font" target="_blank" rel="noopener">Geist</a> (<a href="fonts/OFL.txt" target="_blank" rel="noopener">OFL 1.1</a>)<br><a href="https://peerjs.com/" target="_blank" rel="noopener">PeerJS</a> (<a href="js/vendor/PEERJS-LICENSE.txt" target="_blank" rel="noopener">MIT</a>)</dd>
+    </dl>
+    <p class="note" data-i18n="about.mod"></p>
+    <h3 data-i18n="about.priv.h"></h3>
+    <p class="ptx" data-i18n="about.priv.local"></p>
+    <p class="ptx"><span data-i18n="about.priv.host"></span> <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener" data-i18n="about.priv.gh"></a></p>
+    <p class="ptx" data-i18n="about.priv.mp"></p>
+  </section>
+  <section class="view" data-v="mp" hidden>
+    <h2 id="mpInv" hidden></h2>
+    <p class="mplead" data-i18n="mp.lead"></p>
+    <h3><label for="mpName" data-i18n="mp.name"></label></h3>
+    <input id="mpName" class="field" maxlength="20" autocomplete="nickname" spellcheck="false" data-i18n-ph="mp.name.ph">
+    <div class="mpgrid">
+      <div><h3 data-i18n="mp.create.h"></h3><p class="note" data-i18n="mp.create.note"></p><button class="go" id="bHost" data-i18n="mp.create"></button></div>
+      <div><h3><label for="mpCode" data-i18n="mp.join.h"></label></h3><p class="note" data-i18n="mp.join.note"></p>
+        <div class="joinrow"><input id="mpCode" class="field code num" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" data-i18n-ph="mp.code.ph"><button class="go" id="bJoin" data-i18n="mp.join"></button></div></div>
+    </div>
+    <p class="note" id="mpStat" aria-live="polite"></p>
+    <button class="ghost" id="bMpCancel" data-i18n="mp.cancel" hidden></button>
+    <p class="note mpsafe" data-i18n="mp.privacy"></p>
+  </section>
+  <section class="view" data-v="lobby" hidden>
+    <div class="vh"><button class="back" id="bLobbyX" data-i18n-aria="mp.leave" data-i18n-title="mp.leave">←</button><h2 data-i18n="mp.lobby.h"></h2></div>
+    <div class="mpcode"><span data-i18n="mp.code"></span><b id="lbCode" class="num"></b><div class="mpcopy"><button id="bCopyCode" data-i18n="mp.copy.code"></button><button id="bCopyLink"></button></div></div>
+    <div class="lbh"><h3 data-i18n="mp.players"></h3><p class="note" id="lbLast" hidden></p></div>
+    <ul class="mpplayers" id="lbPlayers"></ul>
+    <h3 data-i18n="mp.mode"></h3>
+    <div class="mpmodes" id="lbModes"></div>
+    <p class="note" id="lbDesc"></p>
+    <h3 data-i18n="reg.h"></h3>
+    <div class="regions" id="lbRegions"></div>
+    <div id="lbProBox"><h3 data-i18n="reg.pro"></h3><div class="seg" id="lbPro" data-i18n-aria="reg.pro"></div></div>
+    <div class="mpfoot"><p class="note" id="lbNote" aria-live="polite"></p>
+    <button class="go" id="bMpGo"></button></div>
+  </section>
+</div></div>
+<div id="pause" class="veil" hidden><div class="sheet panel">
+  <p style="margin:0" data-i18n="pause.h"></p>
+  <div class="big num" id="pTime">0:00.0</div>
+  <p id="pInfo"></p>
+  <div class="stack"><button class="go" id="bResume" data-i18n="pause.resume"></button>
+  <div class="pbtns"><button class="ghost" id="bPauseSet" data-i18n="menu.settings"></button><button class="ghost" id="bRestart" data-i18n="pause.restart"></button><button class="ghost" id="bNew" data-i18n="pause.menu"></button><button class="ghost danger" id="bEnd" data-i18n="pause.end"></button></div></div>
+</div></div>
+<div id="quit" class="veil" hidden><div class="sheet panel">
+  <h2 id="qHead" style="margin:0 0 10px"></h2>
+  <p id="qText"></p>
+  <div class="row"><button class="go" id="bStay" data-i18n="mp.quit.stay"></button><button class="ghost danger" id="bQuit"></button></div>
+</div></div>
+<div id="end" class="veil" hidden><div class="sheet panel">
+  <div id="eOut" role="status" hidden><h2></h2><p class="num"><b></b> <span></span></p></div>
+  <p style="margin:0" id="eReg"></p>
+  <div class="big num" id="eTime">0:00.0</div>
+  <div id="eRec" style="min-height:26px"></div>
+  <div class="stats num" id="eStats"></div>
+  <div id="eMissWrap"><h3><span data-i18n="end.practice"></span> <span style="font-weight:500;color:var(--mute)" data-i18n="end.tap"></span></h3><div class="missed" id="eMiss"></div></div>
+  <p id="eNote" class="note" data-i18n="end.note" hidden></p>
+  <ol class="board num" id="eBoard"></ol>
+  <ol class="board num vs" id="eVs" hidden></ol>
+  <div class="stack" id="eMp" hidden><button class="go" id="bRematch"></button>
+  <p class="note" id="eMpNote" style="margin:0;text-align:center"></p>
+  <div class="row"><button class="ghost" id="bToRoom" data-i18n="mp.end.lobby"></button><button class="ghost" id="bLeave" data-i18n="mp.end.leave"></button></div></div>
+  <div class="stack" id="eSolo"><button class="go" id="bAgain" data-i18n="end.again"></button>
+  <div class="row"><button class="ghost" id="bBack" data-i18n="end.other"></button><button class="ghost" id="bHome" data-i18n="end.home"></button></div></div>
+</div></div>
+<!-- asks before a held round or a room is given up (ask in js/menu.js); after #end: it also lies over the result -->
+<div id="drop" class="veil" role="dialog" aria-modal="true" aria-labelledby="dropH" aria-describedby="dropP" hidden><div class="sheet panel">
+  <h2 id="dropH"></h2>
+  <p id="dropP"></p>
+  <div class="row"><button class="ghost danger armed" id="bDropYes"></button><button class="go" id="bDropNo"></button></div>
+</div></div>
+
+<script src="map.js?v=b67eb1a9c9"></script>
+<script src="info.js?v=22460dc585"></script>
+<script src="silfix.js?v=e9406a3d02"></script>
+<script src="lang/de.js?v=5bcc34c6c3"></script>
+<script src="lang/en.js?v=88557f8964"></script>
+<script src="js/i18n.js?v=93beeaa4ac"></script>
+<script src="js/core.js?v=fc323858a1"></script>
+<script src="js/geo.js?v=4f7f46a8e1"></script>
+<script src="js/render.js?v=526feab936"></script>
+<script src="js/input.js?v=cc95724c33"></script>
+<script src="js/game.js?v=2eb40c939a"></script>
+<script src="js/net.js?v=1ecaf7e0e6"></script>
+<script src="js/menu.js?v=1cb6a2d5d2"></script>
+<script src="js/dots.js?v=b9024c5160"></script>
+<script src="js/back.js?v=d3b2fb7e95"></script>
+<script src="js/pwa.js?v=b580d33ff0"></script>
+<script src="js/main.js?v=6ad357bc8f"></script>
+</body>
+</html>
